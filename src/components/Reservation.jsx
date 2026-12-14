@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FaCalendarAlt, FaUser, FaEnvelope, FaPhone, FaGlassCheers, FaTimes, FaCheck, FaMoneyBill } from 'react-icons/fa';
 import ReservationPDF from './ReservationPDF';
+import emailjs from '@emailjs/browser';
 import '../styles/Reservation.css';
 
 const Reservation = () => {
@@ -13,7 +14,7 @@ const Reservation = () => {
     typeEvenement: '',
     dateEvent: '',
     nombreInvites: '',
-    budget: '',        // ← Ajout du champ budget
+    budget: '',
     message: ''
   });
 
@@ -109,32 +110,50 @@ const Reservation = () => {
     return newErrors;
   };
 
-    // Soumission du formulaire
-  const handleSubmit = async (e) => {
-    e.preventDefault();
     
-    const newErrors = validateForm();
-    if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors);
-      return;
-    }
+const handleSubmit = async (e) => {
+  e.preventDefault();
 
-    setIsSubmitting(true);
+  const newErrors = validateForm();
 
-    try {
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      
-      console.log('Réservation envoyée:', formData);
-      setReservationComplete(formData);
-      setShowSuccess(true);
-      setIsSubmitting(false);
-      
-    } catch (error) {
-      console.error('Erreur:', error);
-      setIsSubmitting(false);
-      alert('Une erreur est survenue. Veuillez réessayer.');
-    }
-  };
+  if (Object.keys(newErrors).length > 0) {
+    setErrors(newErrors);
+    return;
+  }
+
+  setIsSubmitting(true);
+
+  try {
+    const templateParams = {
+      nom: formData.nom,
+      email: formData.email,
+      telephone: formData.telephone,
+      type_evenement: formData.typeEvenement,
+      date_event: formData.dateEvent,
+      nombre_invites: formData.nombreInvites || 'Non renseigné',
+      budget: formData.budget || 'Non renseigné',
+      message: formData.message || 'Aucun message complémentaire'
+    };
+
+    await emailjs.send(
+      process.env.REACT_APP_EMAILJS_SERVICE_ID,
+      process.env.REACT_APP_EMAILJS_TEMPLATE_ID,
+      templateParams,
+      process.env.REACT_APP_EMAILJS_PUBLIC_KEY
+    );
+
+    setReservationComplete(formData);
+    setShowSuccess(true);
+
+  } catch (error) {
+    console.error('Erreur EmailJS :', error);
+    alert("L'envoi a échoué. Veuillez réessayer ou nous contacter directement.");
+
+  } finally {
+    setIsSubmitting(false);
+  }
+};
+
 
   // Annulation de la réservation
   const handleCancel = () => {
@@ -208,8 +227,7 @@ const Reservation = () => {
               </div>
               
               <p className="info-text">
-                Un email de confirmation vous sera également envoyé.
-                Nous vous contacterons sous 24h pour valider votre réservation.
+                Notre équipe vous contactera sous 24h pour confirmer les disponibilités et les modalités de réservation.
               </p>
               
               <button className="btn-new-reservation" onClick={handleNewReservation}>
@@ -398,7 +416,7 @@ const Reservation = () => {
               <p className="form-mention">
                 <i className="fas fa-lock"></i>
                 Vos informations sont confidentielles et ne seront jamais partagées.
-                Un email de confirmation vous sera envoyé après validation.
+                Votre demande sera transmise à notre équipe pour traitement.
               </p>
             </form>
           )}
